@@ -1,0 +1,55 @@
+
+name: Build Foxhound - Full Repository
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Clone repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Show Rust version
+        run: |
+          rustc --version
+          cargo --version
+
+      - name: Build Foxhound
+        run: cargo build --release --locked -p victory
+
+      - name: Package entire repository
+        shell: pwsh
+        run: |
+          $output = "$env:RUNNER_TEMP/foxhound-build.zip"
+
+          tar.exe -a -c -f $output `
+            --exclude=.git `
+            -C "$env:GITHUB_WORKSPACE" .
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "Failed to create archive"
+          }
+
+      - name: Upload complete build
+        uses: actions/upload-artifact@v4
+        with:
+          name: foxhound-complete-windows-build
+          path: ${{ runner.temp }}/foxhound-build.zip
+          if-no-files-found: error
+          retention-days: 30
